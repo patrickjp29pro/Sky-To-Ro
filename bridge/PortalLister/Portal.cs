@@ -129,8 +129,17 @@ internal sealed class Portal : IDisposable
 
     private void ReadFigure(int slot)
     {
-        var b0 = ReadBlock(slot, 0);
-        var b1 = ReadBlock(slot, 1);
+        // Right after a figure lands, the portal can answer before it has read the tag, giving an
+        // all-zero block 1 (seen once as a phantom "Whirlwind", ID 0). Retry until block 1 has data.
+        byte[]? b0 = null, b1 = null;
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            if (attempt > 0) Thread.Sleep(150);
+            b0 = ReadBlock(slot, 0);
+            b1 = ReadBlock(slot, 1);
+            if (b1 != null && b1.Take(14).Any(x => x != 0)) break;
+            b1 = null;
+        }
         if (b0 == null || b1 == null) { _log($"Portal {Number}: + figure in slot {slot}, but reading it failed (try --verbose)"); return; }
         string serial = BitConverter.ToString(b0, 0, 4).Replace("-", "");
         int charId = b1[0] | (b1[1] << 8);
