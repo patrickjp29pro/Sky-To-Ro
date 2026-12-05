@@ -1,0 +1,14 @@
+name = "sky-to-ro-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# GAME_SECRET is set with: npx wrangler secret put GAME_SECRET
+# For local dev, put GAME_SECRET=... in .dev.vars

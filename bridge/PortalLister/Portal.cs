@@ -25,6 +25,9 @@ internal sealed class Portal : IDisposable
     private readonly Action<string> _log;
     private readonly bool _verbose;
 
+    /// <summary>Raised when a figure is read (info set) or removed (info null). Args: portal number, slot, info.</summary>
+    public event Action<int, int, FigureInfo?>? SlotChanged;
+
     public Portal(int number, string path, Action<string> log, bool verbose)
     {
         Number = number; Path = path; _log = log; _verbose = verbose;
@@ -110,7 +113,7 @@ internal sealed class Portal : IDisposable
             if (present == _present[slot]) continue;
             _present[slot] = present;
             if (present) _pendingReads.Enqueue(slot);
-            else _log($"Portal {Number}: - figure removed from slot {slot}");
+            else { _log($"Portal {Number}: - figure removed from slot {slot}"); SlotChanged?.Invoke(Number, slot, null); }
         }
     }
 
@@ -145,6 +148,7 @@ internal sealed class Portal : IDisposable
         int charId = b1[0] | (b1[1] << 8);
         int variant = b1[12] | (b1[13] << 8);
         _log($"Portal {Number}: + {Names.Character(charId)} (ID 0x{charId:X4} = {charId}, variant 0x{variant:X4}) slot {slot}, serial {serial}");
+        SlotChanged?.Invoke(Number, slot, new FigureInfo(charId, variant, serial));
     }
 
     public static string Hex(byte[] b, int n) => BitConverter.ToString(b, 0, Math.Min(n, b.Length)).Replace("-", " ");
@@ -157,3 +161,5 @@ internal sealed class Portal : IDisposable
         _writeHandle.Dispose();
     }
 }
+
+internal sealed record FigureInfo(int CharacterId, int Variant, string Serial);

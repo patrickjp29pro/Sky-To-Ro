@@ -1,15 +1,20 @@
 using SkyToRo.PortalLister;
 
-// Usage: PortalLister.exe [--seconds N] [--verbose]
+// Usage: PortalLister.exe [--seconds N] [--verbose] [--relay URL] [--pair CODE]
+//   --relay URL   send figures to the Sky-To-Ro relay (pairing is saved, so --pair is only needed once)
+//   --pair CODE   the 6-character code the Roblox game shows you
 //   Lists every Skylanders portal (USB HID 0x1430:0x0150) and prints figures as they are added or removed.
 //   Everything printed is also written to portal-log.txt next to the exe.
 
 int seconds = 0;
 bool verbose = false;
+string? relayUrl = null, pairCode = null;
 for (int i = 0; i < args.Length; i++)
 {
     if (args[i] == "--seconds" && i + 1 < args.Length) seconds = int.Parse(args[++i]);
     else if (args[i] == "--verbose") verbose = true;
+    else if (args[i] == "--relay" && i + 1 < args.Length) relayUrl = args[++i];
+    else if (args[i] == "--pair" && i + 1 < args.Length) pairCode = args[++i];
 }
 
 var logPath = Path.Combine(AppContext.BaseDirectory, "portal-log.txt");
@@ -30,6 +35,13 @@ if (paths.Count == 0)
     return 1;
 }
 
+RelayClient? relay = null;
+if (relayUrl != null)
+{
+    relay = new RelayClient(relayUrl, Log);
+    if (!await relay.ConnectAsync(pairCode)) { relay.Dispose(); relay = null; }
+}
+
 var colours = new (byte, byte, byte)[] { (0, 0, 255), (0, 255, 0), (255, 0, 0), (255, 255, 0) };
 var portals = new List<Portal>();
 for (int i = 0; i < paths.Count; i++)
@@ -37,6 +49,7 @@ for (int i = 0; i < paths.Count; i++)
     try
     {
         var p = new Portal(i + 1, paths[i], Log, verbose);
+        if (relay != null) p.SlotChanged += relay.OnSlotChanged;
         var (r, g, b) = colours[i % colours.Length];
         p.Start(r, g, b);
         Log($"Portal {i + 1} is lit {(i % 4) switch { 0 => "blue", 1 => "green", 2 => "red", _ => "yellow" }}.");
@@ -60,5 +73,6 @@ threads.ForEach(t => t.Start());
 threads.ForEach(t => t.Join());
 
 foreach (var p in portals) p.Dispose();
+relay?.Dispose();
 Log($"Done. Log saved to {logPath}");
 return 0;
