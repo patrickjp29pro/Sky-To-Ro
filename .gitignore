@@ -1,0 +1,6 @@
+bin/
+obj/
+out/
+*.user
+.vs/
+portal-log.txt
